@@ -179,6 +179,7 @@ def attempt_entry(
         "error": None,
         "question": None,
         "permissions_refused": list(output.permissions_refused),
+        "choices": list(choices_in(output.final_text)),
         "commit_rejection": output.commit_rejection,
         "verify": [],
         "review": None,

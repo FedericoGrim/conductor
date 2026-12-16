@@ -970,3 +970,21 @@ def test_choices_in_limits_how_many_and_how_long() -> None:
 
     assert len(choices) == 20
     assert all(len(choice) <= 300 for choice in choices)
+
+
+def test_an_attempt_records_the_choices_the_worker_listed() -> None:
+    finished = output()
+    finished.final_text = "Done.\n\nCHOICES:\n- used a dict: simpler than a class"
+
+    _, _, recorded = run([Verdict(True, "ok", "{}")], outputs=[finished])
+
+    assert recorded[0]["choices"] == ["used a dict: simpler than a class"]
+
+
+def test_an_attempt_without_a_choices_block_records_none() -> None:
+    finished = output()
+    finished.final_text = "Done."
+
+    _, _, recorded = run([Verdict(True, "ok", "{}")], outputs=[finished])
+
+    assert recorded[0]["choices"] == []
