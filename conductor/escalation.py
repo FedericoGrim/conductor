@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import asdict, dataclass, field
+from itertools import takewhile
 from typing import Any
 
 from conductor import rejections
@@ -94,7 +95,10 @@ def choices_in(final_text: str) -> tuple[str, ...]:
     starts = [i for i, line in enumerate(lines) if line.lstrip("*#> ").startswith(CHOICES_MARKER)]
     if not starts:
         return ()
-    stripped = (BULLET.sub("", line).strip() for line in lines[starts[-1] + 1 :])
+    block = takewhile(
+        lambda line: not line.lstrip("*#> `").startswith(COMMIT_MARKER), lines[starts[-1] + 1 :]
+    )
+    stripped = (BULLET.sub("", line).strip() for line in block)
     return tuple(choice[:CHOICE_LIMIT] for choice in stripped if choice)[:CHOICES_MAX]
 
 

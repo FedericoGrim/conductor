@@ -1011,3 +1011,13 @@ def test_run_step_builds_the_prompt_for_its_autonomy(autonomy: str, expected: bo
     _, calls, _ = run([Verdict(True, "ok", "{}")], autonomy=autonomy)
 
     assert ("CHOICES:" in calls[0][2]) is expected
+
+
+def test_choices_in_stops_at_the_commit_line() -> None:
+    text = "CHOICES:\n- a: one\n- b: two\n\nCOMMIT: feat: parse input"
+
+    assert choices_in(text) == ("a: one", "b: two")
+
+
+def test_choices_in_stops_at_a_decorated_commit_line() -> None:
+    assert choices_in("CHOICES:\n- a\n**COMMIT:** feat: x") == ("a",)
