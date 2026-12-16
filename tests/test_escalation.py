@@ -17,6 +17,7 @@ from conductor.escalation import (
     RunState,
     attempt_entry,
     build_prompt,
+    choices_in,
     review_entry,
     run_step,
 )
@@ -924,3 +925,48 @@ def test_consult_reviewers_records_tokens_in_attempt_and_reviews() -> None:
         entry["second_opinion"]["tokens"]
         == Tokens(input=210, output=90, reasoning=10, cache_read=40, cache_write=None).to_dict()
     )
+
+
+def test_choices_in_reads_one_choice_per_line_after_the_marker() -> None:
+    text = (
+        "Done.\n\nCHOICES:\nnamed it parse_input: matches the module\nkept tabs: the file uses them"
+    )
+
+    assert choices_in(text) == (
+        "named it parse_input: matches the module",
+        "kept tabs: the file uses them",
+    )
+
+
+def test_choices_in_strips_bullets_numbers_and_blank_lines() -> None:
+    text = "CHOICES:\n- first\n\n* second\n3. third\n"
+
+    assert choices_in(text) == ("first", "second", "third")
+
+
+def test_choices_in_tolerates_markdown_decoration_on_the_marker() -> None:
+    assert choices_in("**CHOICES:**\n- a") == ("a",)
+    assert choices_in("> CHOICES:\n- a") == ("a",)
+
+
+def test_choices_in_uses_the_last_marker() -> None:
+    assert choices_in("CHOICES:\n- old\nmore work\nCHOICES:\n- new") == ("new",)
+
+
+def test_choices_in_ignores_a_marker_inside_a_sentence() -> None:
+    assert choices_in("I saw CHOICES: in the docs and moved on.") == ()
+
+
+def test_choices_in_returns_nothing_without_a_block() -> None:
+    assert choices_in("Done.") == ()
+    assert choices_in("CHOICES:\n\n  \n") == ()
+    assert choices_in("") == ()
+
+
+def test_choices_in_limits_how_many_and_how_long() -> None:
+    lines = "\n".join(f"- choice {i} " + "x" * 400 for i in range(30))
+
+    choices = choices_in(f"CHOICES:\n{lines}")
+
+    assert len(choices) == 20
+    assert all(len(choice) <= 300 for choice in choices)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -34,6 +35,10 @@ NO_REVIEWER = "every reviewer provider is excluded for this run"
 
 QUESTION_MARKER = "QUESTION:"
 QUESTION_LIMIT = 4000
+CHOICES_MARKER = "CHOICES:"
+CHOICES_MAX = 20
+CHOICE_LIMIT = 300
+BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+")
 BRIEF = (
     "# Context\n"
     "The plan is already approved; do the work now: do not present a plan and do not ask for "
@@ -82,6 +87,15 @@ def question_in(final_text: str) -> str | None:
     if not starts:
         return None
     return "\n".join(lines[starts[-1] :]).strip()[:QUESTION_LIMIT]
+
+
+def choices_in(final_text: str) -> tuple[str, ...]:
+    lines = final_text.strip().splitlines()
+    starts = [i for i, line in enumerate(lines) if line.lstrip("*#> ").startswith(CHOICES_MARKER)]
+    if not starts:
+        return ()
+    stripped = (BULLET.sub("", line).strip() for line in lines[starts[-1] + 1 :])
+    return tuple(choice[:CHOICE_LIMIT] for choice in stripped if choice)[:CHOICES_MAX]
 
 
 def build_prompt(
