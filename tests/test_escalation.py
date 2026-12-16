@@ -988,3 +988,26 @@ def test_an_attempt_without_a_choices_block_records_none() -> None:
     _, _, recorded = run([Verdict(True, "ok", "{}")], outputs=[finished])
 
     assert recorded[0]["choices"] == []
+
+
+@pytest.mark.parametrize("autonomy", [GUIDED, FREE])
+def test_the_prompt_asks_for_choices_above_ask(autonomy: str) -> None:
+    prompt = build_prompt("ship v1", STEP, autonomy=autonomy)
+
+    assert "CHOICES:" in prompt
+    assert "beyond the spec" in prompt
+
+
+def test_the_prompt_does_not_mention_choices_at_ask() -> None:
+    assert "CHOICES:" not in build_prompt("ship v1", STEP, autonomy=ASK)
+
+
+def test_the_prompt_defaults_to_asking_for_choices() -> None:
+    assert "CHOICES:" in build_prompt("ship v1", STEP)
+
+
+@pytest.mark.parametrize(("autonomy", "expected"), [(GUIDED, True), (ASK, False)])
+def test_run_step_builds_the_prompt_for_its_autonomy(autonomy: str, expected: bool) -> None:
+    _, calls, _ = run([Verdict(True, "ok", "{}")], autonomy=autonomy)
+
+    assert ("CHOICES:" in calls[0][2]) is expected

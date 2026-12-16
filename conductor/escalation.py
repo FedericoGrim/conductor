@@ -98,11 +98,21 @@ def choices_in(final_text: str) -> tuple[str, ...]:
     return tuple(choice[:CHOICE_LIMIT] for choice in stripped if choice)[:CHOICES_MAX]
 
 
+CHOICES_SECTION = (
+    "# Choices\n"
+    "If you made a decision beyond the spec that the existing code or the answers below did "
+    "not settle, list it so the reviewer can see it: end your reply, before the "
+    f"`{COMMIT_MARKER}` line, with a block whose first line is `{CHOICES_MARKER}`, then one "
+    "choice per line with its consequence. Leave the block out when there was none."
+)
+
+
 def build_prompt(
     goal: str,
     step: Step,
     feedback: str | None = None,
     verify: tuple[str, ...] = (),
+    autonomy: str = FREE,
 ) -> str:
     files = "\n".join(f"- {f}" for f in step.files) or "- (not specified)"
     parts = [
@@ -111,6 +121,8 @@ def build_prompt(
         f"# Files expected to change\n{files}",
         BRIEF,
     ]
+    if autonomy != ASK:
+        parts.append(CHOICES_SECTION)
     if verify:
         parts.append(verification_section(verify))
     if step.answers:
@@ -247,7 +259,7 @@ class StepRun:
             if provider_of(model) in self.state.excluded_worker_providers:
                 continue
             number = len(self.result.attempts) + 1
-            prompt = build_prompt(self.goal, self.step, feedback, self.verify)
+            prompt = build_prompt(self.goal, self.step, feedback, self.verify, self.autonomy)
             output = await self.attempt(self.step, number, model, prompt)
             entry = attempt_entry(number, tier, model, prompt, output)
             self.result.attempts.append(entry)
