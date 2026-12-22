@@ -17,6 +17,7 @@ from conductor.escalation import (
     RunState,
     attempt_entry,
     build_prompt,
+    choices_in,
     review_entry,
     run_step,
 )
@@ -924,3 +925,99 @@ def test_consult_reviewers_records_tokens_in_attempt_and_reviews() -> None:
         entry["second_opinion"]["tokens"]
         == Tokens(input=210, output=90, reasoning=10, cache_read=40, cache_write=None).to_dict()
     )
+
+
+def test_choices_in_reads_one_choice_per_line_after_the_marker() -> None:
+    text = (
+        "Done.\n\nCHOICES:\nnamed it parse_input: matches the module\nkept tabs: the file uses them"
+    )
+
+    assert choices_in(text) == (
+        "named it parse_input: matches the module",
+        "kept tabs: the file uses them",
+    )
+
+
+def test_choices_in_strips_bullets_numbers_and_blank_lines() -> None:
+    text = "CHOICES:\n- first\n\n* second\n3. third\n"
+
+    assert choices_in(text) == ("first", "second", "third")
+
+
+def test_choices_in_tolerates_markdown_decoration_on_the_marker() -> None:
+    assert choices_in("**CHOICES:**\n- a") == ("a",)
+    assert choices_in("> CHOICES:\n- a") == ("a",)
+
+
+def test_choices_in_uses_the_last_marker() -> None:
+    assert choices_in("CHOICES:\n- old\nmore work\nCHOICES:\n- new") == ("new",)
+
+
+def test_choices_in_ignores_a_marker_inside_a_sentence() -> None:
+    assert choices_in("I saw CHOICES: in the docs and moved on.") == ()
+
+
+def test_choices_in_returns_nothing_without_a_block() -> None:
+    assert choices_in("Done.") == ()
+    assert choices_in("CHOICES:\n\n  \n") == ()
+    assert choices_in("") == ()
+
+
+def test_choices_in_limits_how_many_and_how_long() -> None:
+    lines = "\n".join(f"- choice {i} " + "x" * 400 for i in range(30))
+
+    choices = choices_in(f"CHOICES:\n{lines}")
+
+    assert len(choices) == 20
+    assert all(len(choice) <= 300 for choice in choices)
+
+
+def test_an_attempt_records_the_choices_the_worker_listed() -> None:
+    finished = output()
+    finished.final_text = "Done.\n\nCHOICES:\n- used a dict: simpler than a class"
+
+    _, _, recorded = run([Verdict(True, "ok", "{}")], outputs=[finished])
+
+    assert recorded[0]["choices"] == ["used a dict: simpler than a class"]
+
+
+def test_an_attempt_without_a_choices_block_records_none() -> None:
+    finished = output()
+    finished.final_text = "Done."
+
+    _, _, recorded = run([Verdict(True, "ok", "{}")], outputs=[finished])
+
+    assert recorded[0]["choices"] == []
+
+
+@pytest.mark.parametrize("autonomy", [GUIDED, FREE])
+def test_the_prompt_asks_for_choices_above_ask(autonomy: str) -> None:
+    prompt = build_prompt("ship v1", STEP, autonomy=autonomy)
+
+    assert "CHOICES:" in prompt
+    assert "beyond the spec" in prompt
+
+
+def test_the_prompt_does_not_mention_choices_at_ask() -> None:
+    assert "CHOICES:" not in build_prompt("ship v1", STEP, autonomy=ASK)
+
+
+def test_the_prompt_defaults_to_asking_for_choices() -> None:
+    assert "CHOICES:" in build_prompt("ship v1", STEP)
+
+
+@pytest.mark.parametrize(("autonomy", "expected"), [(GUIDED, True), (ASK, False)])
+def test_run_step_builds_the_prompt_for_its_autonomy(autonomy: str, expected: bool) -> None:
+    _, calls, _ = run([Verdict(True, "ok", "{}")], autonomy=autonomy)
+
+    assert ("CHOICES:" in calls[0][2]) is expected
+
+
+def test_choices_in_stops_at_the_commit_line() -> None:
+    text = "CHOICES:\n- a: one\n- b: two\n\nCOMMIT: feat: parse input"
+
+    assert choices_in(text) == ("a: one", "b: two")
+
+
+def test_choices_in_stops_at_a_decorated_commit_line() -> None:
+    assert choices_in("CHOICES:\n- a\n**COMMIT:** feat: x") == ("a",)
