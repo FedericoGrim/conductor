@@ -84,12 +84,16 @@ class Step:
     verify: tuple[str, ...] | None = None
     commit: str | None = None
     autonomy: str | None = None
+    stop_after: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Step:
         step_id = str(data["id"])
         verify = data.get("verify")
         commit = data.get("commit")
+        stop_after = data.get("stop_after", False)
+        if not isinstance(stop_after, bool):
+            raise PlanError(f"step '{step_id}': stop_after must be true or false")
         if commit is not None and (not isinstance(commit, str) or not is_conventional(commit)):
             raise PlanError(
                 f"step '{step_id}': commit must be a Conventional Commit subject "
@@ -106,6 +110,7 @@ class Step:
             verify=None if verify is None else string_list(verify, f"step '{step_id}': verify"),
             commit=commit,
             autonomy=autonomy_level(step_id, data.get("autonomy")),
+            stop_after=stop_after,
         )
         if not step.spec.strip():
             raise PlanError(f"step '{step.id}' has an empty spec")
