@@ -885,6 +885,53 @@ def test_run_guided_and_free_autonomy_merges_normally(
         assert git(repo, "worktree", "list").count("\n") == 1
 
 
+@pytest.mark.parametrize("ceiling", ["guided", "free"])
+def test_run_stop_after_keeps_the_branch_and_skips_dependents(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ceiling: str,
+) -> None:
+    steps = [
+        {"id": "a", "spec": "write output", "difficulty": 1, "stop_after": True},
+        {"id": "b", "spec": "write more", "difficulty": 1, "depends_on": ["a"]},
+    ]
+    code, repo, _ = run_verified_plan(
+        tmp_path, monkeypatch, {"steps": steps}, extra_args=("--autonomy", ceiling)
+    )
+
+    assert code == 1
+    run_dir = next((repo / ".conductor" / "runs").iterdir())
+    run_data = json.loads((run_dir / "run.json").read_text())
+    step = run_data["steps"]["a"]
+    dependent = run_data["steps"]["b"]
+    branch = f"conductor/{run_dir.name}/a-1"
+    assert step["status"] == "needs_merge"
+    assert "stop_after: Conductor stops here" in step["detail"]
+    assert f"git merge --no-ff {branch}" in step["detail"]
+    assert dependent["status"] == "skipped"
+    assert dependent["detail"] == "dependency 'a' not approved"
+    assert "chore(conductor): merge" not in git(repo, "log", "--oneline")
+    assert git(repo, "branch", "--list", branch).strip()
+    assert git(repo, "worktree", "list").count("\n") == 1
+
+
+def test_run_step_without_stop_after_merges(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for ceiling in ["guided", "free"]:
+        subdir = tmp_path / f"run_{ceiling}"
+        subdir.mkdir()
+        steps = [{"id": "a", "spec": "write output", "difficulty": 1}]
+        code, repo, _ = run_verified_plan(
+            subdir, monkeypatch, {"steps": steps}, extra_args=("--autonomy", ceiling)
+        )
+        assert code == 0
+        assert "chore(conductor): merge" in git(repo, "log", "--oneline")
+        assert git(repo, "status", "--porcelain") == ""
+        assert git(repo, "worktree", "list").count("\n") == 1
+
+
 def run_two_steps_with_progress(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
