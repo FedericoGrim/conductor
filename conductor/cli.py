@@ -181,12 +181,14 @@ async def execute_plan(
     def merge_approved(step: Step, number: int, result: StepResult) -> None:
         branch = f"conductor/{run_name}/{step.id}-{number}"
         step_autonomy = effective(ceiling, step.autonomy)
-        if is_protected(base) or step_autonomy == ASK:
+        if is_protected(base) or step_autonomy == ASK or step.stop_after:
             result.status = NEEDS_MERGE
             if is_protected(base):
                 reason = f"'{base}' is protected: Conductor never merges into it"
-            else:
+            elif step_autonomy == ASK:
                 reason = "effective autonomy 'ask': Conductor never merges automatically"
+            else:
+                reason = "stop_after: Conductor stops here"
             result.detail = f"{reason}; review and merge by hand with `git merge --no-ff {branch}`"
             remove_worktree(repo, worktrees / f"{step.id}-{number}")
             return
