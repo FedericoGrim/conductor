@@ -11,7 +11,7 @@ CLI that executes a `plan.json` written by a "brain" model (Claude in Claude Cod
 ## Architecture
 Simple layering, no tactical DDD: a small tool with little business logic.
 - `conductor/tokens.py` — `Tokens`, the token counts of a call (input, output, reasoning, cache read and cache written; `None` is "not reported"), with `plus`, `total`, `to_dict`/`from_dict` and `cache_share`.
-- `conductor/plan.py` — `Plan`, `Step` models and validation (unique ids, known `depends_on`, no cycles, difficulty between 1 and `DIFFICULTY_LEVELS`, optional `answers` to earlier questions, optional `commit` a Conventional Commit subject, optional `autonomy` that may only lower the run's ceiling).
+- `conductor/plan.py` — `Plan`, `Step` models and validation (unique ids, known `depends_on`, no cycles, difficulty between 1 and `DIFFICULTY_LEVELS`, optional `answers` to earlier questions, optional `commit` a Conventional Commit subject, optional `autonomy` that may only lower the run's ceiling, optional `stop_after` boolean).
 - `conductor/autonomy.py` — the autonomy levels (`ask` < `guided` < `free`, default `free`), the protected branches (`main`, `develop`) and the shell commands denied to workers at every level.
 - `conductor/config.py` — `conductor.toml`: privacy profiles, each with five difficulty levels (a model or an ordered list with fallbacks, cheapest first), one or more providers (each with a `harness`, default `opencode`; `base_url` and `api_key_env` together or neither), reviewers (a model, a list, or `brain`; never a provider without endpoint), `max_parallel`, `retry`, `autonomy` (the default ceiling). A model id is `<provider>/<model>`.
 - `conductor/defaults.py` — the built-in `low`/`medium`/`high` profiles (five levels each, with fallbacks on a second provider: DeepSeek, Vercel, Scaleway) and `DIFFICULTY_LEVELS`.
@@ -78,6 +78,8 @@ Rule: no module imports OpenCode or provider specifics except `harness.py`, `rev
 ## Autonomy
 
 `conductor run --autonomy ask|guided|free` sets the run's autonomy ceiling; without it the profile's `autonomy` applies (default `free`). A step may lower it with `"autonomy"`, never raise it: `conductor validate` and `conductor run` reject a step above the ceiling (`validate --autonomy` checks against a given ceiling, otherwise against the default profile's).
+
+A step with `stop_after` is never merged: approved, it becomes `needs_merge` with its branch kept and its dependents are `skipped`.
 
 At every level, workers are held to fixed denials that no permission approval can lift:
 

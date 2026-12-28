@@ -24,6 +24,8 @@ Conductor takes a `plan.json` produced by a planning model (Claude in Claude Cod
 
 `conductor run --autonomy ask|guided|free` sets the run's autonomy ceiling; without it the profile's `autonomy` applies (default `free`). A step may lower it with `"autonomy"`, never raise it: `conductor validate` and `conductor run` reject a step above the ceiling (`validate --autonomy` checks against a given ceiling, otherwise against the default profile's).
 
+A step with `"stop_after": true` is never merged, at any autonomy level: once approved it becomes `needs_merge` with its branch kept (`git merge --no-ff <branch>` by hand), and the steps that depend on it are `skipped`. Use it to check a result before the rest of the plan runs, then run the remaining steps again.
+
 At every level, workers are held to fixed denials that no permission approval can lift:
 
 - no `git push`, no publishing (`npm`, `pnpm`, `yarn`, `poetry`, `twine`, `uv`, `cargo`), no `gh release` or `gh pr merge`;

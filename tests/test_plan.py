@@ -171,6 +171,25 @@ def test_rejects_an_unknown_autonomy() -> None:
         Plan.from_dict({"goal": "g", "steps": [{**step("a"), "autonomy": "yolo"}]})
 
 
+def test_a_step_defaults_stop_after_to_false() -> None:
+    assert Plan.from_dict({"goal": "g", "steps": [step("a")]}).steps[0].stop_after is False
+
+
+def test_a_step_may_set_stop_after_true() -> None:
+    plan = Plan.from_dict({"goal": "g", "steps": [{**step("a"), "stop_after": True}, step("b")]})
+    assert plan.steps[0].stop_after is True
+    assert plan.steps[1].stop_after is False
+
+
+@pytest.mark.parametrize(
+    "stop_after",
+    ["true", 1, 0, 3.14],
+)
+def test_rejects_a_non_bool_stop_after(stop_after: object) -> None:
+    with pytest.raises(PlanError, match="step 'a': stop_after must be true or false"):
+        Plan.from_dict({"goal": "g", "steps": [{**step("a"), "stop_after": stop_after}]})
+
+
 def test_a_step_above_the_ceiling_is_rejected() -> None:
     plan = Plan.from_dict({"goal": "g", "steps": [{**step("a"), "autonomy": "free"}]})
     with pytest.raises(
